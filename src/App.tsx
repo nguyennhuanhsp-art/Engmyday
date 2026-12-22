@@ -10,7 +10,7 @@ import {
   type ProfileStoreState,
   saveProfileStore,
 } from './services/profileStore';
-import { isSupabaseConfigured, pushProfileToCloud } from './services/cloudSync';
+import { isSupabaseConfigured, pullProfilesFromCloud, pushProfileToCloud } from './services/cloudSync';
 import {
   Lock,
   CheckCircle2,
@@ -43,6 +43,15 @@ export function App() {
   useEffect(() => {
     saveProfileStore(store);
   }, [store]);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+    pullProfilesFromCloud().then((res) => {
+      if (res.ok && res.profiles && res.profiles.length > 0) {
+        handleMergeCloudProfiles(res.profiles);
+      }
+    });
+  }, []);
 
   const activeProfile: KidProfile =
     store.profiles.find((p) => p.id === store.activeProfileId) || store.profiles[0];

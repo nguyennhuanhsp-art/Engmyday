@@ -37,7 +37,7 @@ export const ProfileSyncModal: React.FC<ProfileSyncModalProps> = ({
   const [newName, setNewName] = useState('');
   const [newAvatar, setNewAvatar] = useState<AvatarVariant>('explorer');
   const [renameText, setRenameText] = useState(activeProfile.name);
-  const [syncTab, setSyncTab] = useState<'code' | 'supabase'>('code');
+  const [syncTab, setSyncTab] = useState<'code' | 'supabase'>('supabase');
 
   // Sync code state
   const [importCode, setImportCode] = useState('');
