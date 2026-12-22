@@ -3,6 +3,6 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
-  base: '/Engmyday/',
+  base: process.env.GITHUB_ACTIONS ? '/Engmyday/' : '/',
   plugins: [react()],
 })

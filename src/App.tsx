@@ -229,6 +229,51 @@ export function App() {
                 );
               })}
             </div>
+
+            {/* Mobile Install Guide Note */}
+            <div
+              style={{
+                marginTop: 20,
+                background: 'rgba(3, 105, 161, 0.72)',
+                border: '3px solid #fff3c4',
+                borderRadius: 20,
+                padding: '14px 16px',
+                color: '#ffffff',
+              }}
+            >
+              <div
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '1.05rem',
+                  fontWeight: 700,
+                  color: '#fef08a',
+                  marginBottom: 8,
+                }}
+              >
+                📲 Mẹo: Cài EngMyDay ra màn hình chính điện thoại (dùng như App thật)
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 10,
+                  fontSize: '0.84rem',
+                  fontWeight: 700,
+                  color: '#e0f2fe',
+                }}
+              >
+                <div style={{ background: 'rgba(0, 35, 70, 0.28)', borderRadius: 12, padding: '10px 12px' }}>
+                  <strong style={{ color: '#ffffff' }}>🍎 iPhone (Safari):</strong> Bấm nút{' '}
+                  <strong>Chia sẻ (Share ⬆️)</strong> ở thanh dưới → chọn{' '}
+                  <strong>Thêm vào MH chính (Add to Home Screen)</strong> → bấm <strong>Thêm</strong>.
+                </div>
+                <div style={{ background: 'rgba(0, 35, 70, 0.28)', borderRadius: 12, padding: '10px 12px' }}>
+                  <strong style={{ color: '#ffffff' }}>🤖 Android (Chrome):</strong> Bấm menu{' '}
+                  <strong>⋮</strong> góc trên bên phải → chọn{' '}
+                  <strong>Cài đặt ứng dụng (Install app)</strong> hoặc <strong>Thêm vào màn hình chính</strong>.
+                </div>
+              </div>
+            </div>
           </section>
         )}
 

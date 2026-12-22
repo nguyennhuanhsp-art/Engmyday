@@ -2,21 +2,21 @@
   "name": "EngMyDay — Học Tiếng Anh 4 Kỹ Năng",
   "short_name": "EngMyDay",
   "description": "Học tiếng Anh 4 kỹ năng Nghe, Nói, Đọc, Viết song song qua 6 Level phong cách Roblox & AI.",
-  "start_url": "/Engmyday/",
-  "scope": "/Engmyday/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0284c7",
   "theme_color": "#0ea5e9",
   "icons": [
     {
-      "src": "/Engmyday/icon-192.png",
+      "src": "./icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any maskable"
     },
     {
-      "src": "/Engmyday/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
