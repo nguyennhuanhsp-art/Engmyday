@@ -19,6 +19,8 @@ import { RobloxPetSVG } from './RobloxAvatar';
 interface SkillLessonProps {
   level: LevelData;
   skillKey: SkillKey;
+  initialIndex?: number;
+  onSaveProgress?: (nextIndex: number) => void;
   onExit: () => void;
   onCompleteSkill: (earnedGems: number) => void;
 }
@@ -26,6 +28,8 @@ interface SkillLessonProps {
 export const SkillLesson: React.FC<SkillLessonProps> = ({
   level,
   skillKey,
+  initialIndex = 0,
+  onSaveProgress,
   onExit,
   onCompleteSkill,
 }) => {
@@ -37,7 +41,9 @@ export const SkillLesson: React.FC<SkillLessonProps> = ({
     | WritingExercise
   )[];
 
-  const [idx, setIdx] = useState(0);
+  const [idx, setIdx] = useState(
+    initialIndex >= 0 && initialIndex < exercises.length ? initialIndex : 0
+  );
   const [earnedGems, setEarnedGems] = useState(0);
   const [showHint, setShowHint] = useState(false);
 
@@ -89,7 +95,10 @@ export const SkillLesson: React.FC<SkillLessonProps> = ({
     resetPerQuestion();
     setIdx(nextIdx);
     if (nextIdx >= exercises.length) {
+      onSaveProgress?.(0);
       onCompleteSkill(earnedGems + 15);
+    } else {
+      onSaveProgress?.(nextIdx);
     }
   };
 

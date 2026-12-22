@@ -3,31 +3,26 @@ import { CURRICULUM, type LevelData, type SkillKey, SKILLS_META } from './data/c
 import { RobloxAvatar, RobloxPetSVG } from './components/RobloxAvatar';
 import { SkillLesson } from './components/SkillLesson';
 import { AiSettingsModal } from './components/AiSettingsModal';
-import { Lock, CheckCircle2, ArrowLeft, Sparkles, Trophy, Headphones, Mic, BookOpen, PenTool } from 'lucide-react';
-
-interface UserProgress {
-  gems: number;
-  completedSkills: Record<number, SkillKey[]>;
-  unlockAllPreview: boolean;
-}
-
-const PROGRESS_KEY = 'engmyday_progress_v1';
-
-const DEFAULT_PROGRESS: UserProgress = {
-  gems: 30,
-  completedSkills: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
-  unlockAllPreview: false,
-};
-
-function loadProgress(): UserProgress {
-  try {
-    const raw = localStorage.getItem(PROGRESS_KEY);
-    if (raw) return { ...DEFAULT_PROGRESS, ...JSON.parse(raw) };
-  } catch {
-    // ignore
-  }
-  return DEFAULT_PROGRESS;
-}
+import { ProfileSyncModal } from './components/ProfileSyncModal';
+import {
+  type KidProfile,
+  loadProfileStore,
+  type ProfileStoreState,
+  saveProfileStore,
+} from './services/profileStore';
+import { isSupabaseConfigured, pushProfileToCloud } from './services/cloudSync';
+import {
+  Lock,
+  CheckCircle2,
+  ArrowLeft,
+  Sparkles,
+  Trophy,
+  Headphones,
+  Mic,
+  BookOpen,
+  PenTool,
+  UserCheck,
+} from 'lucide-react';
 
 const SKILL_ICONS: Record<SkillKey, React.ReactNode> = {
   listening: <Headphones size={24} />,
@@ -37,46 +32,100 @@ const SKILL_ICONS: Record<SkillKey, React.ReactNode> = {
 };
 
 export function App() {
-  const [progress, setProgress] = useState<UserProgress>(loadProgress);
+  const [store, setStore] = useState<ProfileStoreState>(loadProfileStore);
   const [view, setView] = useState<'lobby' | 'hub' | 'lesson'>('lobby');
   const [activeLevelId, setActiveLevelId] = useState<number>(1);
   const [activeSkill, setActiveSkill] = useState<SkillKey>('listening');
   const [showAiModal, setShowAiModal] = useState(false);
   const [showPetsModal, setShowPetsModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
-  }, [progress]);
+    saveProfileStore(store);
+  }, [store]);
+
+  const activeProfile: KidProfile =
+    store.profiles.find((p) => p.id === store.activeProfileId) || store.profiles[0];
+
+  const updateActiveProfile = (updater: (prev: KidProfile) => KidProfile) => {
+    setStore((prev) => {
+      const updatedProfiles = prev.profiles.map((p) =>
+        p.id === activeProfile.id ? updater(p) : p
+      );
+      const nextActive = updatedProfiles.find((p) => p.id === activeProfile.id);
+      if (nextActive && isSupabaseConfigured()) {
+        pushProfileToCloud(nextActive).catch(() => {});
+      }
+      return { ...prev, profiles: updatedProfiles };
+    });
+  };
+
+  const handleCreateOrUpdateProfile = (profile: KidProfile) => {
+    setStore((prev) => {
+      const exists = prev.profiles.some((p) => p.id === profile.id);
+      const profiles = exists
+        ? prev.profiles.map((p) => (p.id === profile.id ? profile : p))
+        : [...prev.profiles, profile];
+      if (isSupabaseConfigured()) {
+        pushProfileToCloud(profile).catch(() => {});
+      }
+      return { ...prev, profiles };
+    });
+  };
+
+  const handleMergeCloudProfiles = (cloudProfiles: KidProfile[]) => {
+    setStore((prev) => {
+      const map = new Map<string, KidProfile>();
+      prev.profiles.forEach((p) => map.set(p.id, p));
+      cloudProfiles.forEach((cp) => {
+        const local = map.get(cp.id);
+        if (!local || new Date(cp.updatedAt).getTime() >= new Date(local.updatedAt).getTime()) {
+          map.set(cp.id, cp);
+        }
+      });
+      return { ...prev, profiles: Array.from(map.values()) };
+    });
+  };
 
   const isLevelUnlocked = (lvlId: number): boolean => {
-    if (progress.unlockAllPreview || lvlId === 1) return true;
-    const prevDone = progress.completedSkills[lvlId - 1] || [];
+    if (activeProfile.unlockAllPreview || lvlId === 1) return true;
+    const prevDone = activeProfile.completedSkills[lvlId - 1] || [];
     return prevDone.length >= 4;
   };
 
   const unlockedPets = CURRICULUM.filter(
-    (lvl) => (progress.completedSkills[lvl.id] || []).length >= 4
+    (lvl) => (activeProfile.completedSkills[lvl.id] || []).length >= 4
   ).map((lvl) => lvl.rewardPet);
 
   const activeLevel: LevelData =
     CURRICULUM.find((l) => l.id === activeLevelId) || CURRICULUM[0];
 
-  const activeCompleted = progress.completedSkills[activeLevel.id] || [];
+  const activeCompleted = activeProfile.completedSkills[activeLevel.id] || [];
   const allFourDone = activeCompleted.length >= 4;
 
+  const handleSaveMidLesson = (nextIdx: number) => {
+    const key = `${activeLevel.id}_${activeSkill}`;
+    updateActiveProfile((p) => ({
+      ...p,
+      inProgress: { ...p.inProgress, [key]: nextIdx },
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
   const handleCompleteSkill = (earnedGems: number) => {
-    setProgress((prev) => {
-      const currentList = prev.completedSkills[activeLevel.id] || [];
+    updateActiveProfile((p) => {
+      const currentList = p.completedSkills[activeLevel.id] || [];
       const updatedList = currentList.includes(activeSkill)
         ? currentList
         : [...currentList, activeSkill];
       return {
-        ...prev,
-        gems: prev.gems + earnedGems,
+        ...p,
+        gems: p.gems + earnedGems,
         completedSkills: {
-          ...prev.completedSkills,
+          ...p.completedSkills,
           [activeLevel.id]: updatedList,
         },
+        updatedAt: new Date().toISOString(),
       };
     });
   };
@@ -103,7 +152,7 @@ export function App() {
                 justifyContent: 'center',
               }}
             >
-              <RobloxAvatar variant="noob" size={38} />
+              <RobloxAvatar variant={activeProfile.avatar} size={38} />
             </div>
             <div>
               <div className="brand-title">
@@ -129,9 +178,18 @@ export function App() {
           </div>
 
           <div className="hud-pills">
+            <button
+              onClick={() => setShowProfileModal(true)}
+              className="hud-pill"
+              style={{ background: '#16a34a', boxShadow: '0 3px 0 #15803d' }}
+              title="Lưu tên bé, đổi hồ sơ hoặc đồng bộ nhiều máy"
+            >
+              <UserCheck size={15} />
+              <span>{activeProfile.name}</span>
+            </button>
             <div className="hud-pill" title="Kim cương tích lũy">
               <span>💎</span>
-              <span>{progress.gems}</span>
+              <span>{activeProfile.gems}</span>
             </div>
             <button onClick={() => setShowPetsModal(true)} className="hud-pill">
               <Trophy size={15} />
@@ -156,10 +214,45 @@ export function App() {
               </p>
             </div>
 
+            {/* Active Kid Banner + Save Name / Switch Profile button */}
+            <div
+              style={{
+                background: 'rgba(3, 105, 161, 0.85)',
+                border: '3px solid #fff3c4',
+                borderRadius: 18,
+                padding: '10px 14px',
+                marginBottom: 16,
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                color: '#ffffff',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <RobloxAvatar variant={activeProfile.avatar} size={38} />
+                <div>
+                  <div style={{ fontSize: '0.78rem', color: '#bae6fd', fontWeight: 800 }}>
+                    Hồ sơ đang học:
+                  </div>
+                  <div style={{ fontSize: '1.02rem', fontWeight: 900, color: '#fef08a' }}>
+                    {activeProfile.name}
+                  </div>
+                </div>
+              </div>
+              <button
+                onClick={() => setShowProfileModal(true)}
+                className="btn-3d btn-gold"
+              >
+                👤 Lưu tên / Đổi bé / Đồng bộ
+              </button>
+            </div>
+
             <div className="level-list">
               {CURRICULUM.map((lvl) => {
                 const unlocked = isLevelUnlocked(lvl.id);
-                const doneCount = (progress.completedSkills[lvl.id] || []).length;
+                const doneCount = (activeProfile.completedSkills[lvl.id] || []).length;
                 const pct = Math.round((doneCount / 4) * 100);
 
                 return (
@@ -327,7 +420,7 @@ export function App() {
               >
                 <RobloxAvatar variant={activeLevel.avatarVariant} size={42} />
                 <div style={{ fontSize: '0.82rem', fontWeight: 800 }}>
-                  <div>Tiến độ gói</div>
+                  <div>{activeProfile.name}</div>
                   <div style={{ color: '#a3e635', fontSize: '0.95rem' }}>
                     {activeCompleted.length}/4 kỹ năng đạt
                   </div>
@@ -353,7 +446,7 @@ export function App() {
                 }}
               >
                 <span>
-                  🎉 Tuyệt vời! Bạn đã hoàn thành cả 4 kỹ năng và mở khóa Pet{' '}
+                  🎉 Tuyệt vời {activeProfile.name}! Bạn đã hoàn thành cả 4 kỹ năng và mở khóa Pet{' '}
                   <strong>{activeLevel.rewardPet.name}</strong>!
                 </span>
                 {activeLevel.id < CURRICULUM.length && (
@@ -370,6 +463,8 @@ export function App() {
             <div className="skills-grid">
               {SKILLS_META.map((sk) => {
                 const done = activeCompleted.includes(sk.key);
+                const savedIdx = activeProfile.inProgress[`${activeLevel.id}_${sk.key}`] || 0;
+                const totalQ = activeLevel[sk.key].length;
                 return (
                   <button
                     key={sk.key}
@@ -422,14 +517,18 @@ export function App() {
                         >
                           <CheckCircle2 size={17} /> Đã hoàn thành
                         </span>
+                      ) : savedIdx > 0 ? (
+                        <span style={{ color: '#0284c7', fontWeight: 800, fontSize: '0.84rem' }}>
+                          Đang làm dở: câu {savedIdx + 1}/{totalQ}
+                        </span>
                       ) : (
                         <span style={{ color: '#64748b', fontWeight: 800, fontSize: '0.84rem' }}>
-                          {activeLevel[sk.key].length} bài tập tương tác
+                          {totalQ} bài tập tương tác
                         </span>
                       )}
 
                       <span className="btn-3d btn-green" style={{ padding: '6px 14px', fontSize: '0.82rem' }}>
-                        {done ? 'Luyện lại' : 'Bắt đầu →'}
+                        {done ? 'Luyện lại' : savedIdx > 0 ? 'Học tiếp →' : 'Bắt đầu →'}
                       </span>
                     </div>
                   </button>
@@ -443,6 +542,8 @@ export function App() {
           <SkillLesson
             level={activeLevel}
             skillKey={activeSkill}
+            initialIndex={activeProfile.inProgress[`${activeLevel.id}_${activeSkill}`] || 0}
+            onSaveProgress={handleSaveMidLesson}
             onExit={() => setView('hub')}
             onCompleteSkill={handleCompleteSkill}
           />
@@ -456,19 +557,33 @@ export function App() {
             <button onClick={() => setView('lobby')} className="btn-3d btn-blue" style={{ padding: '6px 14px', fontSize: '0.82rem' }}>
               🗺️ 6 Levels
             </button>
-            <span>Đang chọn: {activeLevel.title}</span>
+            <span>
+              Bé: <strong>{activeProfile.name}</strong> • {activeLevel.title}
+            </span>
           </div>
           <div>Lộ trình song song: Nghe • Nói (AI) • Đọc • Viết (AI)</div>
         </div>
       </footer>
 
+      {/* Profile & Sync Modal */}
+      {showProfileModal && (
+        <ProfileSyncModal
+          profiles={store.profiles}
+          activeProfile={activeProfile}
+          onSelectProfile={(id) => setStore((prev) => ({ ...prev, activeProfileId: id }))}
+          onCreateOrUpdateProfile={handleCreateOrUpdateProfile}
+          onMergeCloudProfiles={handleMergeCloudProfiles}
+          onClose={() => setShowProfileModal(false)}
+        />
+      )}
+
       {/* AI Settings Modal */}
       {showAiModal && (
         <AiSettingsModal
           onClose={() => setShowAiModal(false)}
-          unlockAll={progress.unlockAllPreview}
+          unlockAll={activeProfile.unlockAllPreview}
           onToggleUnlockAll={(val) =>
-            setProgress((prev) => ({ ...prev, unlockAllPreview: val }))
+            updateActiveProfile((p) => ({ ...p, unlockAllPreview: val }))
           }
         />
       )}
@@ -479,7 +594,7 @@ export function App() {
           <div className="modal-card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.35rem', color: '#0369a1' }}>
-                🐾 Bộ Sưu Tập Roblox Pets
+                🐾 Bộ Sưu Tập Pets của {activeProfile.name}
               </h2>
               <button
                 onClick={() => setShowPetsModal(false)}
@@ -509,7 +624,7 @@ export function App() {
               }}
             >
               {CURRICULUM.map((lvl) => {
-                const owned = (progress.completedSkills[lvl.id] || []).length >= 4;
+                const owned = (activeProfile.completedSkills[lvl.id] || []).length >= 4;
                 return (
                   <div
                     key={lvl.id}
