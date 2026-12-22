@@ -42,6 +42,18 @@ export function isSupabaseConfigured(): boolean {
   return Boolean(cfg.url && cfg.anonKey);
 }
 
+function buildSupabaseHeaders(anonKey: string, extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: anonKey,
+    ...extra,
+  };
+  // New Supabase sb_publishable_ keys are not JWTs; sending them as Bearer triggers HTTP 401
+  if (anonKey.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${anonKey}`;
+  }
+  return headers;
+}
+
 export async function pushProfileToCloud(profile: KidProfile): Promise<{ ok: boolean; error?: string }> {
   const cfg = loadSupabaseConfig();
   if (!cfg.url || !cfg.anonKey) {
@@ -51,12 +63,10 @@ export async function pushProfileToCloud(profile: KidProfile): Promise<{ ok: boo
   try {
     const res = await fetch(`${cfg.url}/rest/v1/engmyday_profiles`, {
       method: 'POST',
-      headers: {
+      headers: buildSupabaseHeaders(cfg.anonKey, {
         'Content-Type': 'application/json',
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
         Prefer: 'resolution=merge-duplicates',
-      },
+      }),
       body: JSON.stringify({
         id: profile.id,
         name: profile.name,
@@ -81,10 +91,7 @@ export async function pullProfilesFromCloud(): Promise<{ ok: boolean; profiles?:
 
   try {
     const res = await fetch(`${cfg.url}/rest/v1/engmyday_profiles?select=data&order=updated_at.desc`, {
-      headers: {
-        apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
-      },
+      headers: buildSupabaseHeaders(cfg.anonKey),
     });
     if (!res.ok) {
       return { ok: false, error: `HTTP ${res.status}` };
