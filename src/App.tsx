@@ -379,7 +379,7 @@ export function App() {
                         </span>
                       ) : (
                         <span style={{ color: '#64748b', fontWeight: 800, fontSize: '0.84rem' }}>
-                          3 bài tập tương tác
+                          {activeLevel[sk.key].length} bài tập tương tác
                         </span>
                       )}
 
