@@ -346,13 +346,15 @@ export function App() {
               <div
                 style={{
                   fontFamily: 'var(--font-display)',
-                  fontSize: '1.05rem',
+                  fontSize: '1.02rem',
                   fontWeight: 700,
                   color: '#fef08a',
                   marginBottom: 8,
+                  lineHeight: 1.4,
                 }}
               >
-                📲 Mẹo: Cài EngMyDay ra màn hình chính điện thoại (dùng như App thật)
+                📲 Muốn cài App về máy? Bấm <strong>...</strong> ở góc màn hình, chọn{' '}
+                <strong>Mở bằng trình duyệt</strong>, rồi cài <strong>Thêm vào màn hình</strong>.
               </div>
               <div
                 style={{
