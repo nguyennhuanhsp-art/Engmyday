@@ -75,7 +75,8 @@ export async function pushProfileToCloud(profile: KidProfile): Promise<{ ok: boo
       }),
     });
     if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
+      const errBody = await res.text().catch(() => '');
+      return { ok: false, error: `HTTP ${res.status} ${errBody}`.trim() };
     }
     return { ok: true };
   } catch (err) {
@@ -94,7 +95,8 @@ export async function pullProfilesFromCloud(): Promise<{ ok: boolean; profiles?:
       headers: buildSupabaseHeaders(cfg.anonKey),
     });
     if (!res.ok) {
-      return { ok: false, error: `HTTP ${res.status}` };
+      const errBody = await res.text().catch(() => '');
+      return { ok: false, error: `HTTP ${res.status} ${errBody}`.trim() };
     }
     const rows = (await res.json()) as { data: KidProfile }[];
     const profiles = rows.map((r) => r.data).filter((p) => p && p.id && p.name);
